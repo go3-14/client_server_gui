@@ -1,40 +1,61 @@
 import socket
+import threading
 
 HOST = "127.0.0.1"
 PORT = 5000
 
-server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+server = socket.socket(socket.AF_INET,
+                       socket.SOCK_STREAM)
 
 server.bind((HOST, PORT))
+
 server.listen()
 
-print("Server Started")
+clients = []
+
+
+def broadcast(message, sender):
+
+    for client in clients:
+
+        if client != sender:
+
+            try:
+                client.send(message)
+            except:
+                pass
+
+
+def handle_client(client):
+
+    while True:
+
+        try:
+
+            message = client.recv(1024)
+
+            if not message:
+                break
+
+            broadcast(message, client)
+
+        except:
+            break
+
+    clients.remove(client)
+
+    client.close()
+
 
 while True:
 
     client, address = server.accept()
 
-    print(f"{address} Connected")
+    print(address, "Connected")
 
-    while True:
+    clients.append(client)
 
-        message = client.recv(1024).decode()
+    thread = threading.Thread(target=handle_client,
+                              args=(client,))
 
-        if not message:
-            break
-
-        print("Client:", message)
-
-        if message == "OK":
-            break
-
-        reply = input("Server: ")
-
-        client.send(reply.encode())
-
-        if reply == "OK":
-            break
-
-    client.close()
-
-    print("Waiting for another client...")
+    thread.start()
